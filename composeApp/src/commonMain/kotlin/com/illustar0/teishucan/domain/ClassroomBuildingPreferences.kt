@@ -18,10 +18,11 @@ data class ClassroomBuildingPreferences(
         ordered(if (hidden.isEmpty()) items else items.filterNot { buildingId(it) in hidden }, buildingId)
 
     fun move(buildings: List<ClassroomBuilding>, from: Long, to: Long): ClassroomBuildingPreferences {
+        if (from == to || from in hidden || to in hidden) return this
         val ids = ordered(buildings, ClassroomBuilding::id).map { it.id }.toMutableList()
         val start = ids.indexOf(from)
         val end = ids.indexOf(to)
-        if (start < 0 || end < 0 || start == end || from in hidden || to in hidden) return this
+        if (start < 0 || end < 0) return this
         ids.add(end, ids.removeAt(start))
         return copy(order = ids)
     }

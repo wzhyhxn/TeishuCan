@@ -487,11 +487,14 @@ class AvailableClassroomsViewModel(
         searchQueryFlow.value = query
     }
 
-    fun updateBuildingPreferences(updated: ClassroomBuildingPreferences) {
-        queryInputFlow.update { it.copy(filter = updated.removeHiddenSelections(it.filter)) }
-        viewModelScope.launch {
-            preferences.update { it.copy(classroomBuildings = updated) }
+    suspend fun updateBuildingPreferences(updated: ClassroomBuildingPreferences): Boolean {
+        var saved = false
+        failure.capture {
+            preferences.saveClassroomBuildings(updated)
+            queryInputFlow.update { it.copy(filter = updated.removeHiddenSelections(it.filter)) }
+            saved = true
         }
+        return saved
     }
 
     fun refresh() {

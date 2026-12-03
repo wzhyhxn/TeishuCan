@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +73,7 @@ import com.illustar0.teishucan.ui.component.positiveIntInput
 import com.illustar0.teishucan.ui.component.sheetContentMaxHeight
 import com.illustar0.teishucan.ui.theme.ActionButtonSpacing
 import com.illustar0.teishucan.ui.theme.CardSpacing
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -112,11 +114,13 @@ internal fun ClassroomFilterSheet(
     catalog: ClassroomCatalogData?,
     buildingPreferences: ClassroomBuildingPreferences,
     isToday: Boolean,
-    onBuildingPreferencesChange: (ClassroomBuildingPreferences) -> Unit,
+    onBuildingPreferencesChange: suspend (ClassroomBuildingPreferences) -> Boolean,
     onApply: (ClassroomFilter) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
     var draft by remember(show) { mutableStateOf(filter) }
+    val scope = rememberCoroutineScope()
+    var saving by remember(show) { mutableStateOf(false) }
     var savedBuildings by remember(show, buildingPreferences) { mutableStateOf(buildingPreferences) }
     var editor by remember(show) { mutableStateOf<ClassroomBuildingPreferences?>(null) }
     val minSeatsState = remember(show) { TextFieldState(filter.minSeats?.toString().orEmpty()) }
@@ -142,6 +146,7 @@ internal fun ClassroomFilterSheet(
                 contentDescription = stringResource(
                     if (editor == null) Res.string.electricity_meter_close else Res.string.dialog_cancel,
                 ),
+                enabled = !saving,
                 onClick = { if (editor == null) onDismissRequest() else editor = null },
             )
         },
@@ -151,17 +156,29 @@ internal fun ClassroomFilterSheet(
                 SheetActionButton(
                     icon = MiuixIcons.Ok,
                     contentDescription = stringResource(Res.string.electricity_meter_save),
+                    enabled = !saving,
                     onClick = {
-                        savedBuildings = editing
-                        draft = editing.removeHiddenSelections(draft)
-                        onBuildingPreferencesChange(editing)
-                        editor = null
+                        if (!saving) {
+                            saving = true
+                            scope.launch {
+                                try {
+                                    if (onBuildingPreferencesChange(editing)) {
+                                        savedBuildings = editing
+                                        draft = editing.removeHiddenSelections(draft)
+                                        editor = null
+                                    }
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        }
                     },
                 )
             } else if (!catalog?.buildings.isNullOrEmpty()) {
                 BuildingEditorMenu(onEdit = { editor = savedBuildings })
             }
         },
+        allowDismiss = !saving,
         onDismissRequest = onDismissRequest,
         onDismissFinished = { draft = filter },
     ) {
@@ -169,7 +186,7 @@ internal fun ClassroomFilterSheet(
             ClassroomBuildingEditor(
                 catalog = catalog,
                 preferences = editing,
-                onChange = { editor = it },
+                onChange = { if (!saving) editor = it },
             )
             return@OverlayBottomSheet
         }

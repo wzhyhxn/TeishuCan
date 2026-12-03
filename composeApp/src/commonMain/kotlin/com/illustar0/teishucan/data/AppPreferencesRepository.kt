@@ -3,6 +3,7 @@ package com.illustar0.teishucan.data
 import co.touchlab.kermit.Logger
 import com.illustar0.teishucan.di.ApplicationScope
 import com.illustar0.teishucan.domain.AppPreferences
+import com.illustar0.teishucan.domain.ClassroomBuildingPreferences
 import com.illustar0.teishucan.platform.DiagnosticsBackend
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -26,6 +27,10 @@ class AppPreferencesRepository(stores: JsonDataStoreFactory) {
     )
 
     val preferences: Flow<AppPreferences> = store.data
+
+    suspend fun saveClassroomBuildings(buildings: ClassroomBuildingPreferences) {
+        store.update { it.copy(classroomBuildings = buildings) }
+    }
 
     /** 写入失败时保持原样，偏好设置不值得让应用崩溃。 */
     suspend fun update(transform: (AppPreferences) -> AppPreferences) {
