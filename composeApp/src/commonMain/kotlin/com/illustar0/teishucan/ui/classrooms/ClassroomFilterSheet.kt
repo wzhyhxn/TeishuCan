@@ -26,12 +26,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.illustar0.teishucan.domain.ClassroomBuilding
+import com.illustar0.teishucan.domain.ClassroomBuildingPreferences
 import com.illustar0.teishucan.domain.ClassroomCatalogData
 import com.illustar0.teishucan.domain.ClassroomFilter
 import com.illustar0.teishucan.domain.ClassroomTimeFilter
@@ -39,6 +42,7 @@ import com.illustar0.teishucan.domain.ScheduleUnit
 import com.illustar0.teishucan.domain.effectiveUnits
 import com.illustar0.teishucan.domain.groupScheduleUnitsByDayPart
 import com.illustar0.teishucan.resources.Res
+import com.illustar0.teishucan.resources.classrooms_buildings_edit
 import com.illustar0.teishucan.resources.classrooms_filter_all
 import com.illustar0.teishucan.resources.classrooms_filter_apply
 import com.illustar0.teishucan.resources.classrooms_filter_building
@@ -46,6 +50,7 @@ import com.illustar0.teishucan.resources.classrooms_filter_campus
 import com.illustar0.teishucan.resources.classrooms_filter_floor
 import com.illustar0.teishucan.resources.classrooms_filter_max_seats
 import com.illustar0.teishucan.resources.classrooms_filter_min_seats
+import com.illustar0.teishucan.resources.classrooms_filter_more
 import com.illustar0.teishucan.resources.classrooms_filter_only_available
 import com.illustar0.teishucan.resources.classrooms_filter_only_available_summary
 import com.illustar0.teishucan.resources.classrooms_filter_periods
@@ -59,7 +64,9 @@ import com.illustar0.teishucan.resources.classrooms_period_short
 import com.illustar0.teishucan.resources.classrooms_status_all_day_free
 import com.illustar0.teishucan.resources.classrooms_time_custom_periods
 import com.illustar0.teishucan.resources.classrooms_time_now
+import com.illustar0.teishucan.resources.dialog_cancel
 import com.illustar0.teishucan.resources.electricity_meter_close
+import com.illustar0.teishucan.resources.electricity_meter_save
 import com.illustar0.teishucan.ui.component.SheetActionButton
 import com.illustar0.teishucan.ui.component.positiveIntInput
 import com.illustar0.teishucan.ui.component.sheetContentMaxHeight
@@ -70,6 +77,9 @@ import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
@@ -79,6 +89,9 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -97,36 +110,69 @@ internal fun ClassroomFilterSheet(
     show: Boolean,
     filter: ClassroomFilter,
     catalog: ClassroomCatalogData?,
+    buildingPreferences: ClassroomBuildingPreferences,
     isToday: Boolean,
+    onBuildingPreferencesChange: (ClassroomBuildingPreferences) -> Unit,
     onApply: (ClassroomFilter) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    var draft by remember(show, filter) { mutableStateOf(filter) }
-    val minSeatsState = remember(show, filter) { TextFieldState(filter.minSeats?.toString().orEmpty()) }
-    val maxSeatsState = remember(show, filter) { TextFieldState(filter.maxSeats?.toString().orEmpty()) }
+    var draft by remember(show) { mutableStateOf(filter) }
+    var savedBuildings by remember(show, buildingPreferences) { mutableStateOf(buildingPreferences) }
+    var editor by remember(show) { mutableStateOf<ClassroomBuildingPreferences?>(null) }
+    val minSeatsState = remember(show) { TextFieldState(filter.minSeats?.toString().orEmpty()) }
+    val maxSeatsState = remember(show) { TextFieldState(filter.maxSeats?.toString().orEmpty()) }
     val minSeats = minSeatsState.text.toString().toIntOrNull()?.takeIf { it > 0 }
     val maxSeats = maxSeatsState.text.toString().toIntOrNull()?.takeIf { it > 0 }
     val isSeatsRangeInvalid = minSeats != null && maxSeats != null && minSeats > maxSeats
 
-    val availableBuildings = remember(catalog, draft.campusId) {
-        val allBuildings = catalog?.buildings.orEmpty()
+    val availableBuildings = remember(catalog, draft.campusId, savedBuildings) {
+        val allBuildings = savedBuildings.visible(catalog?.buildings.orEmpty(), ClassroomBuilding::id)
         val campusId = draft.campusId
         if (campusId == null) allBuildings else allBuildings.filter { it.campusId == campusId }
     }
 
     OverlayBottomSheet(
         show = show,
-        title = stringResource(Res.string.classrooms_filter_title),
+        title = stringResource(
+            if (editor == null) Res.string.classrooms_filter_title else Res.string.classrooms_buildings_edit,
+        ),
         startAction = {
             SheetActionButton(
                 icon = MiuixIcons.Close,
-                contentDescription = stringResource(Res.string.electricity_meter_close),
-                onClick = onDismissRequest,
+                contentDescription = stringResource(
+                    if (editor == null) Res.string.electricity_meter_close else Res.string.dialog_cancel,
+                ),
+                onClick = { if (editor == null) onDismissRequest() else editor = null },
             )
+        },
+        endAction = {
+            val editing = editor
+            if (editing != null) {
+                SheetActionButton(
+                    icon = MiuixIcons.Ok,
+                    contentDescription = stringResource(Res.string.electricity_meter_save),
+                    onClick = {
+                        savedBuildings = editing
+                        draft = editing.removeHiddenSelections(draft)
+                        onBuildingPreferencesChange(editing)
+                        editor = null
+                    },
+                )
+            } else if (!catalog?.buildings.isNullOrEmpty()) {
+                BuildingEditorMenu(onEdit = { editor = savedBuildings })
+            }
         },
         onDismissRequest = onDismissRequest,
         onDismissFinished = { draft = filter },
     ) {
+        editor?.let { editing ->
+            ClassroomBuildingEditor(
+                catalog = catalog,
+                preferences = editing,
+                onChange = { editor = it },
+            )
+            return@OverlayBottomSheet
+        }
         Column(
             modifier = Modifier
                 .sheetContentMaxHeight()
@@ -323,6 +369,22 @@ internal fun ClassroomFilterSheet(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun BuildingEditorMenu(onEdit: () -> Unit) {
+    OverlayIconDropdownMenu(
+        entry = DropdownEntry(
+            items = listOf(DropdownItem(text = stringResource(Res.string.classrooms_buildings_edit), onClick = onEdit)),
+        ),
+    ) {
+        Icon(
+            imageVector = MiuixIcons.More,
+            contentDescription = stringResource(Res.string.classrooms_filter_more),
+            modifier = Modifier.rotate(90f),
+            tint = MiuixTheme.colorScheme.onBackground,
+        )
     }
 }
 

@@ -17,6 +17,7 @@ import com.illustar0.teishucan.data.campusMinuteTicks
 import com.illustar0.teishucan.data.classroomRequestKey
 import com.illustar0.teishucan.domain.AccountState
 import com.illustar0.teishucan.domain.ClassroomBuildingGroup
+import com.illustar0.teishucan.domain.ClassroomBuildingPreferences
 import com.illustar0.teishucan.domain.ClassroomCatalogData
 import com.illustar0.teishucan.domain.ClassroomDaySnapshot
 import com.illustar0.teishucan.domain.ClassroomFilter
@@ -94,6 +95,7 @@ data class AvailableClassroomsState(
     val rawFilter: ClassroomFilter = ClassroomFilter(),
     val dayPages: Map<LocalDate, ClassroomDayPageState> = emptyMap(),
     val searchResultGroups: List<ClassroomBuildingGroup> = emptyList(),
+    val buildingPreferences: ClassroomBuildingPreferences = ClassroomBuildingPreferences(),
 ) {
     val selectedDay: ClassroomDayPageState
         get() = pageFor(selectedDate)
@@ -162,6 +164,7 @@ internal data class DayProjectionContext(
     val rawFilter: ClassroomFilter,
     val units: List<ScheduleUnit>,
     val activeLoads: Map<ClassroomRequestKey, ActiveLoad>,
+    val buildingPreferences: ClassroomBuildingPreferences = ClassroomBuildingPreferences(),
 )
 
 /**
@@ -399,12 +402,16 @@ class AvailableClassroomsViewModel(
     )
 
     private val baseState = combine(
-        queryInputFlow,
+        combine(
+            queryInputFlow,
+            preferences.preferences.map { it.classroomBuildings }.distinctUntilChanged(),
+            ::Pair,
+        ),
         classrooms.snapshot,
         classrooms.remoteCacheVersion,
         loadCoordinator.loads,
         campusMinuteTicks(),
-    ) { input, cacheSnapshot, _, activeLoads, now ->
+    ) { (input, buildingPreferences), cacheSnapshot, _, activeLoads, now ->
         val sanitizedFilter = sanitizeRememberedCampus(input.filter, cacheSnapshot.catalog)
         val context = DayProjectionContext(
             selectedDate = input.date,
@@ -413,6 +420,7 @@ class AvailableClassroomsViewModel(
             rawFilter = sanitizedFilter,
             units = cacheSnapshot.catalog.effectiveUnits,
             activeLoads = activeLoads,
+            buildingPreferences = buildingPreferences,
         )
         val dayPages = projectClassroomDayPages(
             context = context,
@@ -427,6 +435,7 @@ class AvailableClassroomsViewModel(
             catalog = cacheSnapshot.catalog,
             rawFilter = sanitizedFilter,
             dayPages = dayPages,
+            buildingPreferences = buildingPreferences,
         )
     }
 
@@ -476,6 +485,13 @@ class AvailableClassroomsViewModel(
 
     fun updateSearchQuery(query: String) {
         searchQueryFlow.value = query
+    }
+
+    fun updateBuildingPreferences(updated: ClassroomBuildingPreferences) {
+        queryInputFlow.update { it.copy(filter = updated.removeHiddenSelections(it.filter)) }
+        viewModelScope.launch {
+            preferences.update { it.copy(classroomBuildings = updated) }
+        }
     }
 
     fun refresh() {
@@ -581,7 +597,7 @@ private fun projectClassroomDayPage(
 ): ClassroomDayPageState {
     val isRefreshing = matchingLoad is ActiveLoad.Loading
     val progress = (matchingLoad as? ActiveLoad.Loading)?.progress
-    val filtered = if (isRefreshing) {
+    val matched = if (isRefreshing) {
         emptyList()
     } else {
         daySnapshot?.let { day ->
@@ -595,7 +611,8 @@ private fun projectClassroomDayPage(
             )
         }.orEmpty()
     }
-    val groups = if (filtered.isEmpty()) emptyList() else groupClassroomsByBuilding(filtered)
+    val filtered = context.buildingPreferences.visible(matched, ClassroomItem::buildingId)
+    val groups = groupClassroomsByBuilding(filtered)
     val status = when {
         isRefreshing -> ClassroomBrowserStatus.Loading
         daySnapshot == null && matchingLoad is ActiveLoad.Failed -> ClassroomBrowserStatus.Failed
@@ -626,6 +643,7 @@ fun AvailableClassroomsRoute(onBack: () -> Unit) {
         state = state,
         onDateSelect = viewModel::selectDate,
         onFilterChange = viewModel::updateFilter,
+        onBuildingPreferencesChange = viewModel::updateBuildingPreferences,
         onSearchQueryChange = viewModel::updateSearchQuery,
         onRefresh = viewModel::refresh,
         onBack = onBack,

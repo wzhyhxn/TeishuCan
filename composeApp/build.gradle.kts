@@ -94,6 +94,7 @@ kotlin {
                 implementation(libs.miuix.nav)
                 implementation(libs.miuix.preference)
                 implementation(libs.miuix.ui)
+                implementation(libs.reorderable)
                 implementation(libs.okio)
                 implementation(libs.semver)
                 implementation(libs.zzu)

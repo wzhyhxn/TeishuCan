@@ -182,6 +182,15 @@
     <string name="classrooms_teachers_more">and %1$d in total</string>
     <string name="classrooms_teachers_collapse">Collapse</string>
     <string name="classrooms_filter_title">Filters</string>
+    <string name="classrooms_filter_more">More options</string>
+    <string name="classrooms_buildings_edit">Edit buildings</string>
+    <string name="classrooms_buildings_visible">Visible</string>
+    <string name="classrooms_buildings_hidden">Hidden</string>
+    <string name="classrooms_building_hide">Hide %1$s</string>
+    <string name="classrooms_building_restore">Show %1$s</string>
+    <string name="classrooms_building_drag">Drag to reorder %1$s</string>
+    <string name="classrooms_building_move_up">Move up</string>
+    <string name="classrooms_building_move_down">Move down</string>
     <string name="classrooms_filter_button">Filter</string>
     <string name="classrooms_filter_remove">Remove filter</string>
     <string name="classrooms_filter_show_all">Show all</string>

@@ -18,6 +18,7 @@ ktor = "3.6.2"
 markdown = "0.7.16"
 metro = "1.6.1"
 composeMultiplatform = "1.13.0"
+reorderable = "3.1.0"
 composeRules = "0.6.8"
 detekt = "2.0.0-alpha.6"
 filekit = "0.17.1"
@@ -33,6 +34,7 @@ tink = "1.24.0"
 datetime = "0.8.0"
 
 [libraries]
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutLibraries" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 kermit-crashlytics = { module = "co.touchlab:kermit-crashlytics", version.ref = "kermit" }
