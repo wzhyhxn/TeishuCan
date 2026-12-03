@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.illustar0.teishucan.domain.ClassroomActivityKind
 import com.illustar0.teishucan.domain.ClassroomBuilding
 import com.illustar0.teishucan.domain.ClassroomBuildingGroup
+import com.illustar0.teishucan.domain.ClassroomBuildingPreferences
 import com.illustar0.teishucan.domain.ClassroomCampus
 import com.illustar0.teishucan.domain.ClassroomCatalogData
 import com.illustar0.teishucan.domain.ClassroomFilter
@@ -92,6 +93,7 @@ fun AvailableClassroomsPage(
     state: AvailableClassroomsState,
     onDateSelect: (LocalDate) -> Unit,
     onFilterChange: (ClassroomFilter) -> Unit,
+    onBuildingPreferencesChange: suspend (ClassroomBuildingPreferences) -> Boolean,
     onSearchQueryChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onBack: () -> Unit,
@@ -252,6 +254,8 @@ fun AvailableClassroomsPage(
             show = activeSheet is ClassroomSheet.Filter,
             filter = state.filter,
             catalog = state.catalog,
+            buildingPreferences = state.buildingPreferences,
+            onBuildingPreferencesChange = onBuildingPreferencesChange,
             isToday = isToday,
             onApply = { updated ->
                 onFilterChange(updated)
@@ -399,6 +403,7 @@ private fun AvailableClassroomsPagePreview() {
             ),
             onDateSelect = {},
             onFilterChange = {},
+            onBuildingPreferencesChange = { true },
             onSearchQueryChange = {},
             onRefresh = {},
             onBack = {},

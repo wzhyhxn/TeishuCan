@@ -2,6 +2,7 @@ package com.illustar0.teishucan.ui.classrooms
 
 import com.illustar0.teishucan.data.classroomRequestKey
 import com.illustar0.teishucan.domain.ClassroomActivityKind
+import com.illustar0.teishucan.domain.ClassroomBuildingPreferences
 import com.illustar0.teishucan.domain.ClassroomDaySnapshot
 import com.illustar0.teishucan.domain.ClassroomFilter
 import com.illustar0.teishucan.domain.ClassroomItem
@@ -9,6 +10,7 @@ import com.illustar0.teishucan.domain.ClassroomLoadProgress
 import com.illustar0.teishucan.domain.ClassroomOccupation
 import com.illustar0.teishucan.domain.ClassroomTimeFilter
 import com.illustar0.teishucan.domain.DefaultScheduleUnits
+import com.illustar0.teishucan.domain.searchClassroomsByBuilding
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -115,6 +117,37 @@ class ClassroomDayProjectionTest {
         assertEquals(ClassroomBrowserStatus.Loading, yesterdayPage.status)
         assertTrue(yesterdayPage.filteredRooms.isEmpty())
         assertEquals(ClassroomTimeFilter.Periods(), yesterdayPage.effectiveFilter.timeFilter)
+    }
+
+    @Test
+    fun buildingPreferencesApplyToCachedAndLoadedDaysAndTheirSearchResults() {
+        val hidden = allDayFreeRoom.copy(id = 3, buildingId = 20, buildingName = "北楼")
+        val first = allDayFreeRoom.copy(id = 4, buildingId = 30, buildingName = "西楼")
+        val second = first.copy(id = 5, name = "西楼203")
+        val items = listOf(allDayFreeRoom, hidden, first, second)
+        val key = classroomRequestKey(today, ClassroomFilter())
+        val context = DayProjectionContext(
+            selectedDate = today,
+            today = today,
+            currentTime = LocalTime(10, 30),
+            rawFilter = ClassroomFilter(),
+            units = DefaultScheduleUnits,
+            activeLoads = mapOf(key to ActiveLoad.Ready(key, ClassroomDaySnapshot(today, fetchedAt, items))),
+            buildingPreferences = ClassroomBuildingPreferences(order = listOf(30, 20, 10), hidden = setOf(20)),
+        )
+        val pages = projectClassroomDayPages(context) { date, _ ->
+            if (date == tomorrow) ClassroomDaySnapshot(date, fetchedAt, items) else null
+        }
+        for (date in listOf(today, tomorrow)) {
+            val page = pages.getValue(date)
+            assertEquals(listOf(4L, 5L, 2L), page.filteredRooms.map { it.id })
+            assertEquals(listOf(30L, 10L), page.groups.map { it.buildingId })
+            assertEquals(page.groups, searchClassroomsByBuilding(page.filteredRooms, "主校区"))
+            assertTrue(searchClassroomsByBuilding(page.filteredRooms, "北楼").isEmpty())
+        }
+        val allHidden = context.copy(buildingPreferences = ClassroomBuildingPreferences(hidden = setOf(10, 20, 30)))
+        val emptyPage = projectClassroomDayPages(allHidden) { _, _ -> null }.getValue(today)
+        assertEquals(ClassroomBrowserStatus.Empty, emptyPage.status)
     }
 
     @Test

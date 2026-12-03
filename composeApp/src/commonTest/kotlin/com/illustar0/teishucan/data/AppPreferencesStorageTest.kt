@@ -1,6 +1,7 @@
 package com.illustar0.teishucan.data
 
 import com.illustar0.teishucan.domain.AppPreferences
+import com.illustar0.teishucan.domain.ClassroomBuildingPreferences
 import com.illustar0.teishucan.domain.ExternalLinkMode
 import com.illustar0.teishucan.domain.GithubUpdateChannel
 import com.illustar0.teishucan.domain.StartDestination
@@ -33,6 +34,7 @@ class AppPreferencesStorageTest {
             isDiagnosticsEnabled = false,
             isFileLoggingEnabled = true,
             lastClassroomCampusId = 42L,
+            classroomBuildings = ClassroomBuildingPreferences(order = listOf(23L, 12L), hidden = setOf(12L)),
             isAutoUpdateCheckEnabled = false,
             isUpdateBadgeEnabled = false,
             githubUpdateChannel = GithubUpdateChannel.Custom,
